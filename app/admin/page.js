@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Beer, Copy, Flag, KeyRound, Loader2, LogOut, MapPin, Plus, RefreshCw, Search, Settings2, Trash2, Trophy } from 'lucide-react';
+import { Beer, Copy, Flag, KeyRound, Loader2, LogOut, MapPin, Plus, RefreshCw, Search, Send, Settings2, Trash2, Trophy } from 'lucide-react';
 import Map from '@/components/Map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -316,6 +316,7 @@ function Games() {
   const [games, setGames] = useState([]);
   const [codes, setCodes] = useState({});
   const [created, setCreated] = useState(null);
+  const [invited, setInvited] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -392,14 +393,43 @@ function Games() {
     }
   }
 
+  async function invite() {
+    setBusy(true);
+    setError(null);
+    try {
+      const rows = await rpc('admin_create_setup_invite');
+      setInvited(rows[0]);
+      load();
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  }
+
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   return (
     <>
       {created && <Codes codes={created} origin={origin} onClose={() => setCreated(null)} />}
+      {invited && (
+        <Panel title="Setup link ready 🐣" className="border-found-edge">
+          <SetupLink code={invited.setup_code} origin={origin} />
+          <Button block variant="secondary" className="mt-4" onClick={() => setInvited(null)}>Done</Button>
+        </Panel>
+      )}
+
+      <Panel title="Let the chicken set it up">
+        <p className="mb-3 font-semibold text-muted-foreground">
+          Get a link to send the chicken. It walks them through picking the pubs and the rules, then they make a
+          username and password to start the game on the day.
+        </p>
+        <Button size="lg" block variant="chicken" disabled={busy} onClick={invite}>
+          <Send aria-hidden /> Invite the chicken
+        </Button>
+      </Panel>
 
       <Panel
-        title="New game"
+        title="Or set it up yourself"
         action={<Badge variant="hunt">{chosen.size} pubs</Badge>}
       >
         <div className="mb-2 flex gap-2">
@@ -431,9 +461,21 @@ function Games() {
         <Panel
           key={g.id}
           title={`${new Date(g.created_at).toLocaleDateString()} · ${fmtTime(g.created_at)}`}
-          action={<Badge variant={g.status === 'live' ? 'alert' : g.status === 'ended' ? 'default' : 'found'}>{g.status === 'lobby' ? 'Waiting' : g.status === 'live' ? 'Live' : 'Ended'}</Badge>}
+          action={
+            <Badge variant={g.status === 'live' ? 'alert' : g.status === 'ended' ? 'default' : g.status === 'setup' ? 'hunt' : 'found'}>
+              {{ setup: 'Being set up', lobby: 'Waiting', live: 'Live', ended: 'Ended' }[g.status]}
+            </Badge>
+          }
         >
-          {codes[g.id] && g.status !== 'ended' && (
+          {codes[g.id]?.chicken_username && (
+            <p className="mb-2 font-semibold text-muted-foreground">🐔 Chicken logs in as <strong className="text-foreground">{codes[g.id].chicken_username}</strong></p>
+          )}
+          {codes[g.id] && g.status === 'setup' && (
+            <div className="mb-3">
+              <SetupLink code={codes[g.id].setup_code} origin={origin} />
+            </div>
+          )}
+          {codes[g.id] && g.status !== 'ended' && g.status !== 'setup' && (
             <details className="mb-3">
               <summary className="min-h-11 cursor-pointer py-2 font-bold text-muted-foreground">Show codes</summary>
               <Codes codes={{ ...codes[g.id], game_id: g.id }} origin={origin} />
@@ -450,6 +492,27 @@ function Games() {
       ))}
       {!games.length && <Empty emoji="🎲">No games yet. Create one above.</Empty>}
     </>
+  );
+}
+
+function SetupLink({ code, origin }) {
+  const link = `${origin}/setup?code=${code}`;
+  return (
+    <div className="rounded-2xl border-2 border-chick-edge bg-chick/15 p-4">
+      <p className="text-sm font-extrabold uppercase opacity-80">Setup link · send to the chicken</p>
+      <p className="my-1 font-semibold break-all">{link}</p>
+      <p className="mb-3 text-sm font-semibold text-muted-foreground">Works until they finish setup. Anyone with it can set the game up, so only send it to the chicken.</p>
+      <Button
+        size="sm"
+        variant="chicken"
+        onClick={() => {
+          navigator.clipboard?.writeText(`You’re the chicken 🐔 Set up the game here: ${link}`);
+          toast.success('Setup link copied');
+        }}
+      >
+        <Copy aria-hidden /> Copy setup link
+      </Button>
+    </div>
   );
 }
 

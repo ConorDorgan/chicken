@@ -9,7 +9,7 @@ import 'leaflet/dist/leaflet.css';
 //   zone:   { center_lat, center_lng, radius_m } | null
 //   routes: [{ color, points: [[lat,lng], ...] }]
 //   onPubClick(pub), onMapClick({lat,lng})
-//   height (css), fitKey (change to re-fit bounds)
+//   height (css), fitKey (change to re-fit bounds), fitZone (include the whole zone circle when fitting)
 export default function MapView({
   pubs = [],
   people = [],
@@ -20,6 +20,7 @@ export default function MapView({
   onViewChange,
   height = '45vh',
   fitKey,
+  fitZone = false,
 }) {
   const el = useRef(null);
   const map = useRef(null);
@@ -82,6 +83,10 @@ export default function MapView({
         dashArray: '10 8',
         className: 'zone-ring',
       }).addTo(layer.current);
+      if (fitZone) {
+        const b = Lf.latLng(zone.center_lat, zone.center_lng).toBounds(zone.radius_m * 2);
+        bounds.push([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]);
+      }
     }
 
     for (const r of routes) {

@@ -167,11 +167,11 @@ export default function TeamPage({ params }) {
   );
 
   // ------------------------------------------------ lobby / head start
-  if (game.status === 'lobby' || headStartLeft > 0) {
+  if (game.status === 'setup' || game.status === 'lobby' || headStartLeft > 0) {
     return (
       <Screen>
         {header}
-        {game.status === 'lobby' ? (
+        {game.status === 'setup' || game.status === 'lobby' ? (
           <Hero tone="plain" emoji="🥚" kicker="Get ready" title="Waiting for the chicken to start">
             <p className="font-semibold text-muted-foreground">Turn on alerts so you hear clues and zone shrinks.</p>
           </Hero>
