@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, MapPin, RotateCcw } from 'lucide-react';
+import { ArrowRight, KeyRound, MapPin, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -128,6 +128,10 @@ export default function Home() {
           {busy ? 'Joining…' : 'Join the hunt'} <ArrowRight aria-hidden />
         </Button>
       </form>
+
+      <Button variant="chicken" block className="mt-4" asChild>
+        <a href="/login"><KeyRound aria-hidden /> I’m the chicken: log in</a>
+      </Button>
 
       <p className="mt-10 text-center">
         <a href="/admin" className="inline-flex min-h-11 items-center px-3 text-sm font-bold text-muted-foreground underline-offset-4 hover:underline">

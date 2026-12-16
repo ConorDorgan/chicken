@@ -1,7 +1,7 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Camera, Check, Flag, Map as MapIcon, MessageCircle, Send, Shrink, Undo2, UserMinus, Users, X } from 'lucide-react';
+import { Bell, Camera, Check, Flag, Map as MapIcon, MessageCircle, Send, Settings2, Share2, Shrink, Undo2, UserMinus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Map from '@/components/Map';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +16,7 @@ const STALE_MS = 3 * 60 * 1000;
 
 async function loadChicken(gameId) {
   const sb = supabase();
-  const [game, secret, pubs, teams, visits, alerts, clues, zones] = await Promise.all([
+  const [game, secret, pubs, teams, visits, alerts, clues, zones, codes] = await Promise.all([
     select(sb.from('games').select('*').eq('id', gameId).single()),
     select(sb.from('game_secrets').select('*').eq('game_id', gameId).maybeSingle()),
     select(sb.from('game_pubs').select('pubs(*)').eq('game_id', gameId)),
@@ -25,6 +25,7 @@ async function loadChicken(gameId) {
     select(sb.from('alerts').select('*').eq('game_id', gameId).order('id', { ascending: false }).limit(100)),
     select(sb.from('clues').select('*').eq('game_id', gameId).order('id', { ascending: false })),
     select(sb.from('zones').select('*').eq('game_id', gameId).order('seq', { ascending: false }).limit(1)),
+    rpc('chicken_codes', { g: gameId }).catch(() => []),
   ]);
   if (!secret) throw new Error('This phone isn’t the chicken for this game. Join with the chicken code on the home page.');
   const photos = await signedUrls(visits.flatMap((v) => [v.arrive_photo, v.leave_photo]));
@@ -37,6 +38,7 @@ async function loadChicken(gameId) {
     alerts,
     clues,
     zone: zones[0] || null,
+    teamCode: codes?.[0]?.team_code || null,
     photos,
   };
 }
@@ -86,6 +88,7 @@ export default function ChickenPage({ params }) {
 
   useEffect(() => {
     if (data?.game.status === 'ended') router.replace(`/game/${id}/recap`);
+    if (data?.game.status === 'setup') router.replace(`/setup?game=${id}`);
   }, [data, id, router]);
 
   async function act(fn, args, confirmOpts) {
@@ -110,7 +113,7 @@ export default function ChickenPage({ params }) {
   }
   if (!data) return <Screen><p className="pt-10 text-center font-bold text-muted-foreground">Loading…</p></Screen>;
 
-  const { game, secret, pubs, teams, visits, alerts, clues, zone, photos } = data;
+  const { game, secret, pubs, teams, visits, alerts, clues, zone, photos, teamCode } = data;
   const myPub = pubs.find((p) => p.id === secret.chicken_pub_id);
   const pending = visits.filter((v) => v.status === 'claimed');
   const pubName = (pid) => pubs.find((p) => p.id === pid)?.name || 'a pub';
@@ -118,7 +121,9 @@ export default function ChickenPage({ params }) {
   const colorOf = Object.fromEntries(teams.map((t, i) => [t.id, TEAM_COLORS[i % TEAM_COLORS.length]]));
 
   // ------------------------------------------------ lobby: pick a pub
+  if (game.status === 'setup') return <Screen><p className="pt-10 text-center font-bold text-muted-foreground">Opening setup…</p></Screen>;
   if (game.status === 'lobby') {
+    const teamLink = `${window.location.origin}/?code=${teamCode}`;
     return (
       <Screen>
         <TopBar emoji="🐔" title="You’re the chicken" sub="Pick your hiding pub. Only you can see this." />
@@ -160,6 +165,33 @@ export default function ChickenPage({ params }) {
           ) : (
             <Empty emoji="👀">No teams yet. Send them the team link.</Empty>
           )}
+          {teamCode && (
+            <div className="mt-3 rounded-2xl border-2 border-hunt-edge bg-hunt/15 p-3">
+              <p className="text-sm font-extrabold uppercase opacity-80">Team code</p>
+              <p className="font-display text-3xl font-extrabold tracking-widest">{teamCode}</p>
+              <Button
+                size="sm"
+                className="mt-2"
+                onClick={async () => {
+                  try {
+                    if (navigator.share) return await navigator.share({ text: 'Find the Chicken 🐔 join the hunt here:', url: teamLink });
+                  } catch (e) {
+                    if (e?.name === 'AbortError') return;
+                  }
+                  navigator.clipboard?.writeText(`Find the Chicken 🐔 join the hunt here: ${teamLink}`);
+                  toast.success('Join link copied');
+                }}
+              >
+                <Share2 aria-hidden /> Share the team link
+              </Button>
+            </div>
+          )}
+        </Panel>
+        <Panel title="Tonight’s rules" action={<Button size="sm" variant="secondary" asChild><a href={`/setup?game=${id}`}><Settings2 aria-hidden /> Change</a></Button>}>
+          <p className="font-semibold text-muted-foreground">
+            {pubs.length} pubs · {game.settings.head_start_min} min head start · {game.settings.pint_min} min per wrong pub ·
+            zone shrinks every {game.settings.shrink_interval_min} min to {Math.round(game.settings.shrink_factor * 100)}%
+          </p>
         </Panel>
         <ErrorNote>{actionError}</ErrorNote>
         <Button

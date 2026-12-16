@@ -10,7 +10,21 @@ A mobile-first web app for a real-world pub hunt. One player (the **chicken**) h
 | **Chicken** | Secret chicken code per game | Picks their pub, starts the hunt, runs the live game as referee. |
 | **Team** | Shared team code + team name, one phone per team | Hunts, checks in, proves pints, claims finds. |
 
-There are no user accounts. Logins are codes per game, plus the admin password.
+There are no user accounts. Logins are codes per game, plus the admin password, plus an optional chicken username and password per game (made in the setup link).
+
+## Setup (chicken, via a setup link)
+
+The admin can hand setup to the chicken instead of doing it themselves:
+
+1. Admin taps **Invite the chicken**. A game is created in a `setup` state with a secret **setup link** (`HATCH-` code).
+2. The chicken opens the link and goes through a step-by-step setup:
+   1. **Pubs**: every pub in Cork on a map and a searchable list; tick them, or drop a pin for a missing one.
+   2. **Timings**: head start, minimum time in a wrong pub.
+   3. **Zone**: shrink interval, shrink factor, and how many pubs are left when it stops, with a preview of the starting zone and how it plays out.
+   4. **Alerts**: nearby distance, left-early distance.
+   5. **Login**: a summary, then a username and password.
+3. Finishing moves the game to the lobby and shows the team link to share. The setup link stops working.
+4. On the day the chicken logs in at `/login` on any phone, picks the hiding pub and starts the game. Until the start they can reopen the setup to change pubs and rules.
 
 ## Setup (admin)
 
