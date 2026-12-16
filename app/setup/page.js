@@ -43,6 +43,19 @@ export default function Setup() {
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState(null);
+  const [setupCode, setSetupCode] = useState(null);
+
+  // Run a setup call as the chicken. If this phone had to sign in again (a new identity),
+  // reopen the setup link behind the scenes so it's the chicken again, then retry.
+  async function asChicken(fn, args) {
+    try {
+      return await rpc(fn, args);
+    } catch (e) {
+      if (!setupCode || !/only the chicken/i.test(e.message)) throw e;
+      await rpc('setup_open', { code: setupCode });
+      return rpc(fn, args);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -51,7 +64,10 @@ export default function Setup() {
         const params = new URLSearchParams(window.location.search);
         const code = params.get('code');
         let g = params.get('game');
-        if (code) g = await rpc('setup_open', { code });
+        if (code) {
+          g = await rpc('setup_open', { code });
+          setSetupCode(code);
+        }
         if (!g) throw new Error('This link is missing its setup code. Ask whoever sent it for a new one.');
         const sb = supabase();
         const [game, gp, master, codes] = await Promise.all([
@@ -91,10 +107,10 @@ export default function Setup() {
   const pubList = [...chosen.values()];
 
   async function savePubs() {
-    await rpc('setup_save', { g: gameId, pubs: pubList.map(({ name, lat, lng }) => ({ name, lat, lng })), settings: null });
+    await asChicken('setup_save', { g: gameId, pubs: pubList.map(({ name, lat, lng }) => ({ name, lat, lng })), settings: null });
   }
   async function saveSettings() {
-    await rpc('setup_save', { g: gameId, pubs: null, settings });
+    await asChicken('setup_save', { g: gameId, pubs: null, settings });
   }
 
   async function next() {
@@ -178,6 +194,7 @@ export default function Setup() {
         mode === 'setup' ? (
           <FinishStep
             gameId={gameId}
+            call={asChicken}
             pubs={pubList}
             s={settings}
             username={username}
@@ -595,7 +612,7 @@ function Summary({ pubs, s }) {
 }
 
 // ---------------------------------------------------------------- step 5: login
-function FinishStep({ gameId, pubs, s, username, setUsername, onDone, onBack }) {
+function FinishStep({ gameId, call, pubs, s, username, setUsername, onDone, onBack }) {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [error, setError] = useState(null);
@@ -617,7 +634,7 @@ function FinishStep({ gameId, pubs, s, username, setUsername, onDone, onBack }) 
     setBusy(true);
     setError(null);
     try {
-      const tc = await rpc('setup_finish', { g: gameId, username: username.trim(), password: pw });
+      const tc = await call('setup_finish', { g: gameId, username: username.trim(), password: pw });
       onDone(tc);
     } catch (err) {
       setError(err.message);
