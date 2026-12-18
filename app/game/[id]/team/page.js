@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Bell, Beer, Check, Compass, List, MessageCircle, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import Map from '@/components/Map';
+import { InfoButton } from '@/components/HowToPlay';
 import PhotoButton from '@/components/PhotoButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -158,7 +159,12 @@ export default function TeamPage({ params }) {
         tone="hunt"
         title={team.name}
         sub={team.players?.length ? `👥 ${team.players.join(', ')}` : undefined}
-        right={<Badge variant="found" className="text-sm">🐔 {progress.found}/{progress.total} found</Badge>}
+        right={
+          <div className="flex items-center gap-2">
+            <Badge variant="found" className="text-sm">🐔 {progress.found}/{progress.total} found</Badge>
+            <InfoButton role="team" settings={game.settings} gameId={id} />
+          </div>
+        }
       />
       {gpsError && (
         <ErrorNote>Location is off ({gpsError}). Turn it on in your browser settings, or the chicken sees you as gone dark.</ErrorNote>
