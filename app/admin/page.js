@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Beer, Copy, Flag, KeyRound, Loader2, LogOut, MapPin, Plus, RefreshCw, Search, Send, Settings2, Trash2, Trophy } from 'lucide-react';
+import { Beer, Copy, Flag, KeyRound, Loader2, LogOut, MapPin, Plus, Radar, RefreshCw, Search, Send, Settings2, Trash2, Trophy } from 'lucide-react';
 import Map from '@/components/Map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -482,6 +482,9 @@ function Games() {
             </details>
           )}
           <div className="flex flex-wrap gap-2">
+            {g.status !== 'ended' && (
+              <Button size="sm" variant="default" asChild><a href={`/admin/game/${g.id}`}><Radar aria-hidden /> Monitor & teams</a></Button>
+            )}
             {g.status === 'ended' && (
               <Button size="sm" variant="clue" asChild><a href={`/game/${g.id}/recap`}><Trophy aria-hidden /> Recap</a></Button>
             )}
