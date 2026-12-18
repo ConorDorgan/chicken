@@ -312,6 +312,52 @@ export function PlayersEditor({ value, onChange, id = 'player', autoFocus }) {
   );
 }
 
+// A saveable player list: edit the chips, then "Save" calls onSave(newList).
+// `players` is the saved list; the editor resets whenever it changes on the server.
+export function TeamPlayersEditor({ players, onSave, id = 'team-player' }) {
+  const [list, setList] = useState(players);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const key = players.join('|');
+  useEffect(() => setList(players), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changed = list.join('|') !== key;
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(list);
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  }
+  return (
+    <div>
+      <PlayersEditor value={list} onChange={setList} id={id} />
+      <ErrorNote>{error}</ErrorNote>
+      {changed && (
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy || list.length === 0}
+            className="sticker press min-h-12 flex-1 rounded-2xl border-2 border-found-edge bg-found px-4 font-display text-lg font-bold text-found-ink disabled:opacity-45 [--sticker-edge:var(--found-edge)]"
+          >
+            {busy ? 'Saving…' : list.length === 0 ? 'Keep at least one player' : 'Save players'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setList(players)}
+            className="sticker press min-h-12 rounded-2xl border-2 border-border bg-card-2 px-4 font-display text-lg font-bold"
+          >
+            Undo
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PlayerList({ players, className }) {
   if (!players?.length) return null;
   return <p className={cn('text-sm font-semibold text-muted-foreground', className)}>👥 {players.join(', ')}</p>;
