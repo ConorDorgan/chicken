@@ -102,7 +102,10 @@ The admin can hand setup to the chicken instead of doing it themselves:
 - **Never shown:** other teams' positions or other teams' checked pubs
 
 **Admin**
-- Pub list, settings, games, codes. Nothing about the live game state.
+- Pub list, settings, games, codes.
+- **Game monitor** (`/admin/game/[id]`, "Monitor & teams" on each game): status and countdowns, teams with players, pubs visited, pints, left-early count and last active, the zone map and clues.
+  - **Spoiler-free by default**, because the admin often plays: the chicken's pub, team positions, find status and the alert feed only show after **Show everything** (remembered for that browser tab).
+  - **Edit teams**: rename, change players, add a team (phones join it by typing the same team name), remove a team. End the game.
 
 ## End-of-game recap (shareable link)
 

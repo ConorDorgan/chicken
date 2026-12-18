@@ -19,6 +19,7 @@ If you set the database up before an update below, run its file once in **SQL Ed
 | `supabase/002_team_players.sql` | Team player names, and GPS recorded from the moment a team joins |
 | `supabase/003_chicken_setup.sql` | The chicken setup link, and the chicken's username and password |
 | `supabase/004_edit_players.sql` | The chicken can change any team's players during the game |
+| `supabase/005_admin_monitor.sql` | Admin game monitor, and editing teams from Admin |
 
 ### 2. Vercel
 Import the repo and set these environment variables (Settings → Environment Variables):
@@ -46,6 +47,11 @@ Framework preset: **Next.js** (auto-detected). Then redeploy.
 1. **Admin** (`/admin`): add pubs, check settings, **Create game**. You get a team code and a chicken code.
 2. Give the **chicken code** privately to the chicken; share the **team link** with everyone.
 3. The chicken picks a pub and taps **Start**. Teams wait out the head start, then hunt.
+
+### Keeping an eye on it
+In **Admin → Games**, tap **Monitor & teams** on a game. You see every team, their players, pubs and pints, the zone and the clues,
+and you can rename teams, change players, add or remove teams, or end the game. Spoilers (the chicken's pub, where teams are,
+who has found the chicken) stay hidden until you tap **Show everything**, so you can still play.
 
 When the last team is confirmed, everyone lands on the recap page.
 
