@@ -1,9 +1,8 @@
 'use client';
 import { use, useEffect, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Flag, Map as MapIcon, MessageCircle, Pencil, Plus, Siren, Trash2, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, Flag, Map as MapIcon, MessageCircle, Pencil, Plus, Trash2, Trophy, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import Map from '@/components/Map';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,25 +11,20 @@ import { useLiveData, useNow } from '@/lib/hooks';
 import { ensureSession, rpc, select, supabase } from '@/lib/supabase';
 import { fmtAgo, fmtCountdown, fmtTime, inZone, TEAM_COLORS } from '@/lib/util';
 
-// Admin monitor for one game. Spoiler-free by default, because the admin often plays too:
-// the chicken's pub, team positions, find status and the alert feed only show after "Show everything".
+// Admin monitor for one game. Never shows spoilers, because the admin often plays too: the database
+// doesn't send the chicken's pub, team positions, who has found the chicken or the alert feed to the admin.
 
 const STALE_MS = 3 * 60 * 1000;
-const revealKey = (id) => `ftc-admin-reveal-${id}`;
 
 export default function AdminMonitor({ params }) {
   const { id } = use(params);
   const ask = useConfirm();
   const now = useNow(1000);
   const [auth, setAuth] = useState('loading'); // loading | ok | no
-  const [reveal, setReveal] = useState(false);
   const [tab, setTab] = useState('teams');
   const [actionError, setActionError] = useState(null);
 
   useEffect(() => {
-    try {
-      setReveal(sessionStorage.getItem(revealKey(id)) === '1');
-    } catch {}
     (async () => {
       try {
         await ensureSession();
@@ -43,27 +37,7 @@ export default function AdminMonitor({ params }) {
   }, [id]);
 
   // Admins can't subscribe to the secret tables, so besides game changes this polls every 10 s
-  const { data, error, refresh } = useLiveData(auth === 'ok' ? id : null, ['games'], () => rpc('admin_monitor', { g: id, reveal }), 10000);
-  useEffect(() => {
-    if (auth === 'ok') refresh();
-  }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function setRevealed(on) {
-    if (on) {
-      const ok = await ask({
-        title: 'Show everything?',
-        body: 'This shows where the chicken is hiding, where every team is, and who has found the chicken. Don’t do it if you’re playing!',
-        action: 'Show everything',
-        variant: 'alert',
-      });
-      if (!ok) return;
-    }
-    try {
-      on ? sessionStorage.setItem(revealKey(id), '1') : sessionStorage.removeItem(revealKey(id));
-    } catch {}
-    setReveal(on);
-    if (!on && tab === 'activity') setTab('teams');
-  }
+  const { data, error, refresh } = useLiveData(auth === 'ok' ? id : null, ['games'], () => rpc('admin_monitor', { g: id }), 10000);
 
   async function act(fn, args, confirmOpts, success) {
     if (confirmOpts && !(await ask(confirmOpts))) return false;
@@ -99,7 +73,7 @@ export default function AdminMonitor({ params }) {
   }
   if (!data) return <Screen><p className="pt-10 text-center font-bold text-muted-foreground">Loading…</p></Screen>;
 
-  const { game, codes, pubs, zone, clues, progress, teams, chicken_pub: chickenPub, alerts } = data;
+  const { game, codes, pubs, zone, clues, progress, teams } = data;
   const ended = game.status === 'ended';
   const colorOf = Object.fromEntries(teams.map((t, i) => [t.id, TEAM_COLORS[i % TEAM_COLORS.length]]));
   const headStartLeft = game.hunt_starts_at ? new Date(game.hunt_starts_at) - now : 0;
@@ -159,21 +133,9 @@ export default function AdminMonitor({ params }) {
         <Stat n={totalPints} l="pints so far" />
       </div>
 
-      <Panel
-        className={reveal ? 'border-alert-edge' : ''}
-        title={reveal ? '👀 Showing everything' : '🙈 Spoilers hidden'}
-        action={
-          <Button size="sm" variant={reveal ? 'secondary' : 'alert'} onClick={() => setRevealed(!reveal)}>
-            {reveal ? <><EyeOff aria-hidden /> Hide</> : <><Eye aria-hidden /> Show everything</>}
-          </Button>
-        }
-      >
-        <p className="text-sm font-semibold text-muted-foreground">
-          {reveal
-            ? `The chicken is at ${chickenPub ? chickenPub.name : '(no pub picked yet)'}. Team positions, status and alerts are shown.`
-            : 'The chicken’s pub, team positions, who’s found the chicken and the alert feed are hidden, in case you’re playing.'}
-        </p>
-      </Panel>
+      <p className="mb-4 rounded-2xl border-2 border-border bg-card-2 px-4 py-3 text-sm font-semibold text-muted-foreground">
+        🙈 No spoilers here: the chicken’s pub, where teams are and who has found the chicken are never shown to Admin, so you can play too.
+      </p>
 
       <ErrorNote>{actionError}</ErrorNote>
 
@@ -183,7 +145,7 @@ export default function AdminMonitor({ params }) {
             {teams.length ? (
               <Rows>
                 {teams.map((t) => (
-                  <TeamRow key={t.id} t={t} color={colorOf[t.id]} reveal={reveal} now={now} ended={ended} act={act} />
+                  <TeamRow key={t.id} t={t} color={colorOf[t.id]} now={now} ended={ended} act={act} />
                 ))}
               </Rows>
             ) : (
@@ -199,29 +161,14 @@ export default function AdminMonitor({ params }) {
           <Map
             height="58vh"
             zone={zone}
-            fitKey={`${reveal}`}
             pubs={pubs.map((p) => ({
               ...p,
-              icon: reveal && chickenPub?.id === p.id ? '🐔' : '🍺',
-              tone: reveal && chickenPub?.id === p.id ? 'chicken' : '',
+              icon: '🍺',
               dim: zone ? !inZone(p, zone) : false,
             }))}
-            people={
-              reveal
-                ? teams.map((t) => ({
-                    id: t.id,
-                    lat: t.lat,
-                    lng: t.lng,
-                    color: colorOf[t.id],
-                    label: `${t.name} · ${fmtAgo(t.last_active_at, now)}`,
-                    stale: !t.last_active_at || now - new Date(t.last_active_at) > STALE_MS,
-                  }))
-                : []
-            }
           />
           <p className="mt-2 text-sm font-semibold text-muted-foreground">
             {zone ? 'The red circle is the current zone; greyed pubs are outside it.' : 'The zone appears once the chicken starts the game.'}
-            {!reveal && ' Tap “Show everything” to see teams and the chicken.'}
           </p>
         </>
       )}
@@ -238,22 +185,6 @@ export default function AdminMonitor({ params }) {
             </Rows>
           ) : (
             <Empty emoji="🤫">No clues yet.</Empty>
-          )}
-        </Panel>
-      )}
-
-      {tab === 'activity' && reveal && (
-        <Panel title="Activity">
-          {alerts?.length ? (
-            <Rows>
-              {alerts.map((a) => (
-                <Row key={a.id} lead={{ nearby: '🚨', left_early: '🏃', claim: '🐔', checkin: '📍', joined: '👋' }[a.kind] || '•'} trail={<span className="text-sm font-bold text-muted-foreground">{fmtTime(a.created_at)}</span>}>
-                  <span className="font-bold">{a.message}</span>
-                </Row>
-              ))}
-            </Rows>
-          ) : (
-            <Empty emoji="😴">Nothing yet.</Empty>
           )}
         </Panel>
       )}
@@ -283,7 +214,6 @@ export default function AdminMonitor({ params }) {
           { key: 'teams', label: 'Teams', icon: Users },
           { key: 'map', label: 'Map', icon: MapIcon },
           { key: 'clues', label: 'Clues', icon: MessageCircle, badge: clues.length || 0 },
-          ...(reveal ? [{ key: 'activity', label: 'Activity', icon: Siren }] : []),
         ]}
       />
     </Screen>
@@ -299,30 +229,19 @@ function Stat({ n, l }) {
   );
 }
 
-const STATUS = {
-  hunting: ['Hunting', 'hunt'],
-  inside: ['Checked in', 'head'],
-  locked: ['Drinking 🍺', 'chicken'],
-  pending: ['Says found', 'alert'],
-  found: ['Found', 'found'],
-};
-
-function TeamRow({ t, color, reveal, now, ended, act }) {
+function TeamRow({ t, color, now, ended, act }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(t.name);
   useEffect(() => setName(t.name), [t.name]);
   const stale = !t.last_active_at || now - new Date(t.last_active_at) > STALE_MS;
-  const [label, variant] = STATUS[t.status] || [];
 
   return (
     <Row lead={<span className="size-4 rounded-full" style={{ background: color }} />} className="items-start">
       <div className="flex items-center gap-2">
         <b className="min-w-0 flex-1 truncate text-lg">{t.name}</b>
-        {reveal && label && <Badge variant={variant}>{t.status === 'found' ? `Found #${t.finish_position}` : label}</Badge>}
       </div>
       <PlayerList players={t.players} />
       <p className="text-sm font-semibold text-muted-foreground">
-        {reveal && t.current_pub ? `At ${t.current_pub} · ` : ''}
         {t.pubs_visited} {t.pubs_visited === 1 ? 'pub' : 'pubs'} · {t.pints} 🍺 each
         {t.left_early > 0 && <span className="text-alert"> · left early ×{t.left_early}</span>}
         {' · '}

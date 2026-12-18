@@ -1017,6 +1017,7 @@ end $$;
 -- ---------------------------------------------------------------- admin monitor and team editing
 -- Everything the admin monitor shows, in one call. With reveal = false nothing that would spoil
 -- the game for a playing admin is returned: no chicken's pub, team positions, find status or alerts.
+-- `reveal` is ignored: it is only kept so pages still open on the old version don't error.
 create or replace function public.admin_monitor(g uuid, reveal boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -1029,8 +1030,7 @@ begin
                'started_at', gm.started_at, 'hunt_starts_at', gm.hunt_starts_at, 'ended_at', gm.ended_at,
                'next_shrink_at', gm.next_shrink_at, 'settings', gm.settings, 'chicken_ready', gm.chicken_ready)
              from games gm where gm.id = g),
-    'codes', (select jsonb_build_object('team_code', c.team_code, 'chicken_code', c.chicken_code,
-                'setup_code', c.setup_code, 'chicken_username', c.chicken_username)
+    'codes', (select jsonb_build_object('team_code', c.team_code, 'chicken_username', c.chicken_username)
               from game_codes c where c.game_id = g),
     'pubs', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng) order by p.name)
                       from game_pubs gp join pubs p on p.id = gp.pub_id where gp.game_id = g), '[]'::jsonb),
@@ -1045,23 +1045,12 @@ begin
         'pubs_visited', (select count(*) from visits v where v.team_id = t.id),
         'pints', (select count(*) from visits v where v.team_id = t.id and v.status in ('locked','done')),
         'left_early', (select count(*) from visits v where v.team_id = t.id and v.left_early_flagged),
-        'phones', (select count(*) from members m where m.team_id = t.id),
-        'status', case when reveal then t.status end,
-        'finish_position', case when reveal then t.finish_position end,
-        'found_at', case when reveal then t.found_at end,
-        'lat', case when reveal then t.last_lat end,
-        'lng', case when reveal then t.last_lng end,
-        'current_pub', case when reveal then (select p.name from visits v join pubs p on p.id = v.pub_id
-                                              where v.id = t.current_visit_id) end
-      ) order by t.created_at) from teams t where t.game_id = g and not t.removed), '[]'::jsonb),
-    'chicken_pub', case when reveal then (select jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng)
-                                          from game_secrets s join pubs p on p.id = s.chicken_pub_id where s.game_id = g) end,
-    'alerts', case when reveal then coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'kind', a.kind, 'message', a.message,
-                                                'created_at', a.created_at) order by a.id desc)
-                                              from (select * from alerts where game_id = g order by id desc limit 100) a), '[]'::jsonb) end
+        'phones', (select count(*) from members m where m.team_id = t.id)
+      ) order by t.created_at) from teams t where t.game_id = g and not t.removed), '[]'::jsonb)
   ) into result;
   return result;
 end $$;
+
 
 -- a team the admin can edit: exists, not removed, game not over
 create or replace function chicken_private.admin_team(t uuid) returns teams
@@ -1180,7 +1169,6 @@ begin
           or public.game_ended((storage.foldername(name))[1]::uuid)
           or (storage.foldername(name))[2]::uuid = public.my_team((storage.foldername(name))[1]::uuid)
           or public.my_team_found((storage.foldername(name))[1]::uuid)
-          or public.is_admin()
         )
       );
 

@@ -21,6 +21,7 @@ If you set the database up before an update below, run its file once in **SQL Ed
 | `supabase/004_edit_players.sql` | The chicken can change any team's players during the game |
 | `supabase/005_admin_monitor.sql` | Admin game monitor, and editing teams from Admin |
 | `supabase/006_admin_username.sql` | Optional admin username (set it in Admin → Settings) |
+| `supabase/007_admin_no_spoilers.sql` | The admin monitor never shows spoilers (no "Show everything") |
 
 ### 2. Vercel
 Import the repo and set these environment variables (Settings → Environment Variables):
@@ -51,8 +52,8 @@ Framework preset: **Next.js** (auto-detected). Then redeploy.
 
 ### Keeping an eye on it
 In **Admin → Games**, tap **Monitor & teams** on a game. You see every team, their players, pubs and pints, the zone and the clues,
-and you can rename teams, change players, add or remove teams, or end the game. Spoilers (the chicken's pub, where teams are,
-who has found the chicken) stay hidden until you tap **Show everything**, so you can still play.
+and you can rename teams, change players, add or remove teams, or end the game. It never shows spoilers (the chicken's pub,
+where teams are, who has found the chicken), so you can still play.
 
 When the last team is confirmed, everyone lands on the recap page.
 

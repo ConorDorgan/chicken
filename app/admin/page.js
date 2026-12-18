@@ -390,6 +390,8 @@ function Games() {
     const ok = await ask({ title: 'Delete this game?', body: 'The game, its recap and all its photos go for good.', action: 'Delete game', variant: 'alert' });
     if (!ok) return;
     try {
+      // Admin can only open a game's photos once it has ended (no spoilers), so end it first
+      if (g.status !== 'ended') await rpc('admin_force_end', { g: g.id });
       const store = supabase().storage.from('photos');
       const { data: folders } = await store.list(g.id, { limit: 1000 });
       for (const f of folders || []) {
