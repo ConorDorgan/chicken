@@ -55,6 +55,11 @@ export default function Admin() {
 
 function Login({ onIn, initialError }) {
   const [pw, setPw] = useState('');
+  const [user, setUser] = useState('');
+  const [needsUser, setNeedsUser] = useState(false);
+  useEffect(() => {
+    rpc('admin_has_username').then(setNeedsUser, () => {});
+  }, []);
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
   async function submit(e) {
@@ -62,9 +67,9 @@ function Login({ onIn, initialError }) {
     setBusy(true);
     setError(null);
     try {
-      const ok = await rpc('admin_login', { password: pw });
+      const ok = await rpc('admin_login', needsUser ? { password: pw, username: user.trim() } : { password: pw });
       if (ok) onIn();
-      else setError('That password isn’t right. Check with whoever set up the game.');
+      else setError(needsUser ? 'That username or password isn’t right.' : 'That password isn’t right. Check with whoever set up the game.');
     } catch (err) {
       setError(err.message);
     }
@@ -75,12 +80,18 @@ function Login({ onIn, initialError }) {
       <form onSubmit={submit} className="pop-in sticker mt-12 space-y-4 rounded-3xl border-2 bg-card p-5">
         <div className="text-5xl" aria-hidden>🛠️</div>
         <h1 className="text-3xl font-extrabold">Admin login</h1>
+        {needsUser && (
+          <div className="space-y-2">
+            <Label htmlFor="user" className="text-base font-extrabold">Username</Label>
+            <Input id="user" autoCapitalize="none" autoComplete="username" autoCorrect="off" spellCheck={false} value={user} onChange={(e) => setUser(e.target.value)} />
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="pw" className="text-base font-extrabold">Password</Label>
-          <Input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <Input id="pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </div>
         <ErrorNote>{error}</ErrorNote>
-        <Button size="lg" block disabled={busy || !pw}><KeyRound aria-hidden /> Log in</Button>
+        <Button size="lg" block disabled={busy || !pw || (needsUser && !user.trim())}><KeyRound aria-hidden /> Log in</Button>
         <a href="/" className="inline-flex min-h-11 items-center font-bold text-muted-foreground">← Back</a>
       </form>
     </Screen>
@@ -567,10 +578,23 @@ function Settings({ onLogout }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [pw, setPw] = useState('');
+  const [uname, setUname] = useState('');
 
   useEffect(() => {
     select(supabase().from('app_settings').select('*').single()).then(setS, (e) => setError(e.message));
   }, []);
+
+  async function changeUsername(e) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await rpc('admin_set_username', { new_username: uname });
+      toast.success(uname.trim() ? `Admin username set to ${uname.trim()}` : 'Admin username removed: the password alone logs in');
+      setUname('');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   async function save(e) {
     e.preventDefault();
@@ -630,6 +654,12 @@ function Settings({ onLogout }) {
         </form>
       </Panel>
       <ErrorNote>{error}</ErrorNote>
+      <Panel title="Admin username">
+        <form className="space-y-3" onSubmit={changeUsername}>
+          <Input aria-label="New admin username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="New username (leave empty for none)" value={uname} onChange={(e) => setUname(e.target.value)} />
+          <Button block variant="secondary"><KeyRound aria-hidden /> {uname.trim() ? 'Set username' : 'Remove username'}</Button>
+        </form>
+      </Panel>
       <Panel title="Admin password">
         <form className="space-y-3" onSubmit={changePw}>
           <Input type="password" aria-label="New admin password" placeholder="New password (6+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
