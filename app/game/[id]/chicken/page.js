@@ -1,13 +1,13 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Camera, Check, Flag, Map as MapIcon, MessageCircle, Send, Settings2, Share2, Shrink, Undo2, UserMinus, Users, X } from 'lucide-react';
+import { Bell, Camera, Check, Flag, Map as MapIcon, MessageCircle, Pencil, Send, Settings2, Share2, Shrink, Undo2, UserMinus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Map from '@/components/Map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { BigNumber, Empty, ErrorNote, Hero, Panel, PhotoGrid, PlayerList, Row, Rows, Screen, TabBar, TopBar, useConfirm } from '@/components/game-ui';
+import { BigNumber, Empty, ErrorNote, Hero, Panel, PhotoGrid, PlayerList, Row, Rows, Screen, TabBar, TeamPlayersEditor, TopBar, useConfirm } from '@/components/game-ui';
 import { useLiveData, useNow } from '@/lib/hooks';
 import { rpc, select, supabase } from '@/lib/supabase';
 import { askNotifications, fmtAgo, fmtCountdown, fmtTime, ping, signedUrls, TEAM_COLORS } from '@/lib/util';
@@ -53,6 +53,7 @@ export default function ChickenPage({ params }) {
   const { data, error, refresh } = useLiveData(id, ['games', 'teams', 'visits', 'alerts', 'clues', 'zones'], () => loadChicken(id), 15000);
   const [tab, setTab] = useState('map');
   const [actionError, setActionError] = useState(null);
+  const [editing, setEditing] = useState(null); // team id whose players are open for editing
   const [lastSeenAlerts, setLastSeenAlerts] = useState(0);
   const seenAlert = useRef(null);
 
@@ -120,6 +121,25 @@ export default function ChickenPage({ params }) {
   const teamName = (tid) => teams.find((t) => t.id === tid)?.name || 'A team';
   const colorOf = Object.fromEntries(teams.map((t, i) => [t.id, TEAM_COLORS[i % TEAM_COLORS.length]]));
 
+  // the chicken, as referee, can change any team's players until the game ends
+  const playersEditor = (t) =>
+    editing === t.id && (
+      <div className="pop-in mt-2 w-full rounded-2xl border-2 border-border bg-card-2 p-3">
+        <p className="mb-2 text-sm font-extrabold">{t.name}’s players</p>
+        <TeamPlayersEditor
+          id={`players-${t.id}`}
+          players={t.players || []}
+          onSave={async (list) => {
+            await rpc('chicken_set_players', { t: t.id, players: list });
+            toast.success(`${t.name} updated`);
+            setEditing(null);
+            refresh();
+          }}
+        />
+        <Button size="sm" variant="ghost" className="mt-1" onClick={() => setEditing(null)}>Close</Button>
+      </div>
+    );
+
   // ------------------------------------------------ lobby: pick a pub
   if (game.status === 'setup') return <Screen><p className="pt-10 text-center font-bold text-muted-foreground">Opening setup…</p></Screen>;
   if (game.status === 'lobby') {
@@ -155,15 +175,27 @@ export default function ChickenPage({ params }) {
           {teams.length ? (
             <div className="flex flex-wrap gap-2">
               {teams.map((t) => (
-                <span key={t.id} className="inline-flex items-center gap-1.5 rounded-full border-2 bg-card-2 px-3 py-1 font-extrabold" style={{ borderColor: colorOf[t.id] }}>
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-expanded={editing === t.id}
+                  onClick={() => setEditing(editing === t.id ? null : t.id)}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 bg-card-2 px-3 py-1 font-extrabold"
+                  style={{ borderColor: colorOf[t.id] }}
+                >
                   <span className="size-2.5 rounded-full" style={{ background: colorOf[t.id] }} aria-hidden />
                   {t.name}
                   {t.players?.length > 0 && <span className="font-semibold text-muted-foreground">· {t.players.length}</span>}
-                </span>
+                  <Pencil className="size-3.5 text-muted-foreground" aria-hidden />
+                </button>
               ))}
             </div>
           ) : (
             <Empty emoji="👀">No teams yet. Send them the team link.</Empty>
+          )}
+          {teams.map((t) => <div key={t.id}>{playersEditor(t)}</div>)}
+          {teams.length > 0 && !editing && (
+            <p className="mt-2 text-sm font-semibold text-muted-foreground">Tap a team to change its players.</p>
           )}
           {teamCode && (
             <div className="mt-3 rounded-2xl border-2 border-hunt-edge bg-hunt/15 p-3">
@@ -319,10 +351,14 @@ export default function ChickenPage({ params }) {
                           <Undo2 aria-hidden /> Undo find
                         </Button>
                       )}
+                      <Button size="sm" variant="secondary" aria-expanded={editing === t.id} onClick={() => setEditing(editing === t.id ? null : t.id)}>
+                        <Pencil aria-hidden /> Players
+                      </Button>
                       <Button size="sm" variant="ghost" onClick={() => act('chicken_remove_team', { t: t.id }, { title: `Remove ${t.name}?`, body: 'They drop out of the game and the recap.', action: 'Remove team', variant: 'alert' })}>
                         <UserMinus aria-hidden /> Remove
                       </Button>
                     </div>
+                    {playersEditor(t)}
                   </Row>
                 );
               })}

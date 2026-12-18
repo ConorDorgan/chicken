@@ -18,6 +18,7 @@ If you set the database up before an update below, run its file once in **SQL Ed
 |---|---|
 | `supabase/002_team_players.sql` | Team player names, and GPS recorded from the moment a team joins |
 | `supabase/003_chicken_setup.sql` | The chicken setup link, and the chicken's username and password |
+| `supabase/004_edit_players.sql` | The chicken can change any team's players during the game |
 
 ### 2. Vercel
 Import the repo and set these environment variables (Settings → Environment Variables):

@@ -1,13 +1,13 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Beer, Check, Compass, List, MessageCircle } from 'lucide-react';
+import { Bell, Beer, Check, Compass, List, MessageCircle, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import Map from '@/components/Map';
 import PhotoButton from '@/components/PhotoButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { BigNumber, Confetti, Empty, ErrorNote, Hero, Panel, PlayersEditor, Row, Rows, Screen, TabBar, TopBar, useConfirm } from '@/components/game-ui';
+import { BigNumber, Confetti, Empty, ErrorNote, Hero, Panel, Row, Rows, Screen, TabBar, TeamPlayersEditor, TopBar, useConfirm } from '@/components/game-ui';
 import { currentPosition, useLiveData, useLocation, useNow } from '@/lib/hooks';
 import { rpc, select, supabase } from '@/lib/supabase';
 import { askNotifications, distM, fmtCountdown, fmtTime, inZone, ping, uploadPhoto } from '@/lib/util';
@@ -342,6 +342,8 @@ export default function TeamPage({ params }) {
         </Panel>
       )}
 
+      {tab === 'team' && <TeamPlayers gameId={id} players={team.players || []} onSaved={refresh} />}
+
       <TabBar
         value={tab}
         onChange={setTab}
@@ -349,41 +351,28 @@ export default function TeamPage({ params }) {
           { key: 'hunt', label: 'Hunt', icon: Compass },
           { key: 'clues', label: 'Clues', icon: MessageCircle, badge: unreadClues },
           { key: 'pubs', label: 'Pubs', icon: List },
+          { key: 'team', label: 'Team', icon: Users },
         ]}
       />
     </Screen>
   );
 }
 
-// Edit who's on the team before the hunt starts
+// Edit who's on the team. Works until the game ends: someone joins late, or heads home early.
 function TeamPlayers({ gameId, players, onSaved }) {
-  const [list, setList] = useState(players);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const key = players.join('|');
-  useEffect(() => setList(players), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changed = list.join('|') !== key;
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      await rpc('team_set_players', { g: gameId, players: list });
-      toast.success('Team updated');
-      onSaved();
-    } catch (e) {
-      setError(e.message);
-    }
-    setBusy(false);
-  }
   return (
-    <Panel title={`Your team (${list.length})`}>
-      <PlayersEditor value={list} onChange={setList} id="team-player" />
-      <ErrorNote>{error}</ErrorNote>
-      {changed && (
-        <Button block variant="found" className="mt-3" disabled={busy || list.length === 0} onClick={save}>
-          Save team
-        </Button>
-      )}
+    <Panel title={`Your team (${players.length})`}>
+      <p className="mb-2 text-sm font-semibold text-muted-foreground">
+        Someone joined late or went home? Change the list any time. Every player here gets a pint at every wrong pub in the recap.
+      </p>
+      <TeamPlayersEditor
+        players={players}
+        onSave={async (list) => {
+          await rpc('team_set_players', { g: gameId, players: list });
+          toast.success('Team updated');
+          onSaved();
+        }}
+      />
     </Panel>
   );
 }

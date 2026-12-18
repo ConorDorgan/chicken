@@ -778,6 +778,23 @@ begin
   end if;
 end $$;
 
+-- the chicken (as referee) can change any team's players until the game ends
+create or replace function public.chicken_set_players(t uuid, players text[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  g uuid;
+  names text[] := chicken_private.clean_players(players);
+begin
+  select game_id into g from teams where id = t and not removed;
+  if g is null or not is_chicken(g) then raise exception 'Only the chicken can do that'; end if;
+  if public.game_ended(g) then raise exception 'That game has finished'; end if;
+  if cardinality(names) = 0 then raise exception 'A team needs at least one player'; end if;
+  if cardinality(names) > 12 then raise exception 'That''s a big team! 12 players at most'; end if;
+  if exists (select 1 from unnest(names) n where length(n) > 30) then raise exception 'Keep each name under 30 characters'; end if;
+  update teams set players = names where id = t;
+end $$;
+
+
 -- ---------------------------------------------------------------- chicken setup link and login
 -- the chicken's login for a game; the password is only ever stored hashed
 create table chicken_private.chicken_logins (
