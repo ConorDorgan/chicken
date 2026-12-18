@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Bell, Camera, Check, Flag, Map as MapIcon, MessageCircle, Pencil, Send, Settings2, Share2, Shrink, Undo2, UserMinus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Map from '@/components/Map';
+import { InfoButton } from '@/components/HowToPlay';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -146,7 +147,7 @@ export default function ChickenPage({ params }) {
     const teamLink = `${window.location.origin}/?code=${teamCode}`;
     return (
       <Screen>
-        <TopBar emoji="🐔" title="You’re the chicken" sub="Pick your hiding pub. Only you can see this." />
+        <TopBar emoji="🐔" title="You’re the chicken" sub="Pick your hiding pub. Only you can see this." right={<InfoButton role="chicken" settings={game.settings} gameId={id} />} />
         <Map
           pubs={pubs.map((p) => ({ ...p, icon: p.id === myPub?.id ? '🐔' : '🍺', tone: p.id === myPub?.id ? 'chicken' : '' }))}
           onPubClick={(p) => act('chicken_choose_pub', { g: id, pub: p.id })}
@@ -266,7 +267,12 @@ export default function ChickenPage({ params }) {
         emoji="🐔"
         title={myPub?.name}
         sub="Your hiding pub"
-        right={<Badge variant="found" className="text-sm">{found}/{teams.length} found</Badge>}
+        right={
+          <div className="flex items-center gap-2">
+            <Badge variant="found" className="text-sm">{found}/{teams.length} found</Badge>
+            <InfoButton role="chicken" settings={game.settings} gameId={id} />
+          </div>
+        }
       />
 
       {headStartLeft > 0 && (
